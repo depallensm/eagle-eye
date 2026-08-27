@@ -1,16 +1,18 @@
-name: osiris
+name: eagle-eye
 services:
-  osiris:
+  eagle-eye:
     # Builds locally from the Dockerfile so you always run the cloned code.
     # To use the prebuilt image instead, replace the `build:` block below with
-    # `image: ghcr.io/simplifaisoul/osiris:latest`.
+    # `image: ghcr.io/depallensm/eagle-eye:latest`.
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: osiris
-    # Host port is configurable via OSIRIS_PORT in .env (defaults to 3000).
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+    container_name: eagle-eye
+    # Host port is configurable via EAGLE_EYE_PORT in .env (defaults to 3000).
     ports:
-      - "${OSIRIS_PORT:-3000}:3000"
+      - "${EAGLE_EYE_PORT:-3000}:3000"
     # Optional API keys / scanner backend — copy .env.template to .env and
     # fill in what you need. Missing file is ignored (keyless feeds still work).
     env_file:
@@ -26,27 +28,26 @@ services:
     restart: unless-stopped
     networks:
       - default
-      - umami_default
 
-  osiris-cache:
+  eagle-eye-cache:
     image: nginx:alpine
-    container_name: osiris-cache
+    container_name: eagle-eye-cache
     ports:
       - "8080:8080"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - nginx-cache:/var/cache/nginx
     depends_on:
-      - osiris
+      - eagle-eye
     restart: unless-stopped
     networks:
       - default
 
-  osiris-intel:
+  eagle-eye-intel:
     build:
       context: ./intel
       dockerfile: Dockerfile
-    container_name: osiris-intel
+    container_name: eagle-eye-intel
     ports:
       - "4000:4000"
     restart: unless-stopped
@@ -56,22 +57,18 @@ services:
 volumes:
   nginx-cache:
 
-networks:
-  umami_default:
-    external: true
-
 # ── CasaOS app-store metadata (ignored by plain Docker Compose) ──
 x-casaos:
   architectures:
     - amd64
     - arm64
-  main: osiris
-  author: simplifaisoul
-  developer: simplifaisoul
+  main: eagle-eye
+  author: depallensm
+  developer: Eagle Eye Contributors
   category: Network
   description:
     en_us: >-
-      OSIRIS is a production-grade open-source OSINT situational-awareness
+      Eagle Eye is a production-grade open-source OSINT situational-awareness
       dashboard. It aggregates real-time global intelligence across aviation,
       maritime, CCTV networks, seismic activity, wildfires, news feeds,
       weather, space weather, cyber threats (CVEs) and conflict zones into a
@@ -80,11 +77,11 @@ x-casaos:
   tagline:
     en_us: Real-time global OSINT intelligence dashboard
   title:
-    en_us: OSIRIS
-  icon: https://raw.githubusercontent.com/simplifaisoul/osiris/master/public/casaos-icon.png
-  thumbnail: https://raw.githubusercontent.com/simplifaisoul/osiris/master/public/og-image.png
+    en_us: Eagle Eye
+  icon: https://raw.githubusercontent.com/depallensm/eagle-eye/master/public/eagle-eye-mark.svg
+  thumbnail: https://raw.githubusercontent.com/depallensm/eagle-eye/master/public/eagle-eye-mark.svg
   screenshot_link:
-    - https://raw.githubusercontent.com/simplifaisoul/osiris/master/public/og-image.png
+    - https://raw.githubusercontent.com/depallensm/eagle-eye/master/public/eagle-eye-mark.svg
   scheme: http
   hostname: ""
   port_map: "3000"

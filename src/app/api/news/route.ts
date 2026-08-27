@@ -2,17 +2,20 @@ import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 
 /**
- * OSIRIS — Military-Grade Intelligence API
+ * Eagle Eye — Military-Grade Intelligence API
  * Fetches Telegram OSINT feeds directly, with a failsafe fallback 
  * to traditional intelligence sources if Telegram blocks the IP.
  */
 
-const TELEGRAM_CHANNELS = [
-  'OSINTtechnical',
-  'Faytuks',
-  'Liveuamap',
-  'CyberKnow'
-];
+const TELEGRAM_CHANNELS = (
+  process.env.EAGLE_EYE_TELEGRAM_CHANNELS ||
+  process.env.OSIRIS_TELEGRAM_CHANNELS ||
+  'OSINTtechnical,Faytuks,Liveuamap,CyberKnow'
+)
+  .split(',')
+  .map(channel => channel.trim().replace(/^@/, ''))
+  .filter(channel => /^[A-Za-z0-9_]{5,32}$/.test(channel))
+  .slice(0, 20);
 
 const FALLBACK_FEEDS = {
   BBC: 'https://feeds.bbci.co.uk/news/world/rss.xml',

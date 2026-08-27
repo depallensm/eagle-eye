@@ -1,23 +1,25 @@
-# Security Policy
+# Security policy
 
-## Responsible Usage
-The OSIRIS Project provides powerful Open Source Intelligence (OSINT) and cybersecurity monitoring tools designed to visualize and analyze global threat landscapes. 
+## Responsible use
 
-**By using this software, you agree to the following:**
-1. **Defensive Use Only:** The tools, scripts, and intelligence capabilities provided in this repository must be used strictly for defensive, educational, and authorized monitoring purposes.
-2. **Authorized Targets:** Do not use OSIRIS to scan, probe, or interact with infrastructure, networks, or systems that you do not own or have explicit authorization to monitor.
-3. **Compliance with Laws:** You are responsible for ensuring that your use of OSIRIS complies with all applicable local, state, national, and international laws and regulations.
-4. **No Malicious Intent:** Any use of OSIRIS for malicious activities, offensive cyber operations, or unauthorized data harvesting is strictly prohibited.
+Eagle Eye provides open-source intelligence, situational-awareness, and network-reconnaissance capabilities. Use it only for defensive, educational, and authorized monitoring.
 
-The creators and contributors of OSIRIS are not responsible for any misuse or damage caused by this software. Use it responsibly and ethically.
+1. Do not scan, probe, or interact with systems you do not own or have explicit authorization to assess.
+2. Follow applicable laws, provider terms, privacy requirements, and data licenses.
+3. Do not use the project for malicious activity, offensive cyber operations, stalking, or unauthorized data harvesting.
+4. Treat public-source reporting as unverified until corroborated.
 
-## Reporting a Vulnerability
+The maintainers are not responsible for misuse or damage caused by deployments of this software.
 
-We take the security of our project seriously. If you discover a security vulnerability within the OSIRIS codebase itself, please do not disclose it publicly.
+## Deployment guidance
 
-**To report a vulnerability:**
-1. Please open an issue in the GitHub repository and label it appropriately, or contact the repository maintainers directly if a private channel is available.
-2. Provide a detailed description of the vulnerability, including steps to reproduce it and the potential impact.
-3. Our team will acknowledge the receipt of your report and provide an estimated timeline for resolution.
+- Set a strong `EAGLE_EYE_ADMIN_PASSWORD` and a unique random `EAGLE_EYE_ADMIN_SESSION_SECRET`.
+- Keep `.env` and `.env.local` out of version control.
+- Terminate public deployments behind HTTPS.
+- Configure `SCANNER_URL` only for an authorized scanner backend.
+- Leave optional integrations disabled when they are not required.
+- Keep analytics disabled unless operators have a clear privacy policy and lawful basis.
 
-We appreciate your efforts in keeping OSIRIS secure for everyone!
+## Reporting a vulnerability
+
+Do not publish exploitable details in a public issue. Use GitHub's private vulnerability reporting feature for `depallensm/eagle-eye` when available, or contact the repository owner privately. Include reproduction steps, affected versions, impact, and any suggested mitigation.

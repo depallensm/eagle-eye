@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">Eagle Eye</title>
+  <desc id="desc">A geometric eagle eye combined with radar and globe lines.</desc>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M38 102C58 62 91 40 128 40s70 22 90 62" stroke="#D4AF37" stroke-width="8"/>
+    <path d="M61 98c17-25 39-38 67-38 24 0 45 10 62 30" stroke="#D4AF37" stroke-width="5" opacity=".75"/>
+    <path d="M129 59c31 0 57 16 74 45" stroke="#00E5FF" stroke-width="6"/>
+    <path d="m180 67 21 21-20 20" stroke="#00E5FF" stroke-width="6"/>
+    <circle cx="180" cy="67" r="7" fill="#00E5FF" stroke="none"/>
+    <path d="M25 122c31 6 52-2 73-14 12-7 22-10 30-10s18 3 30 10c21 12 42 20 73 14-25 36-59 55-103 55S50 158 25 122Z" fill="#D4AF37" stroke="#D4AF37" stroke-width="3"/>
+    <path d="M48 125c25 2 43-5 61-14 7-4 13-6 19-6s12 2 19 6c18 9 36 16 61 14-22 24-48 36-80 36s-58-12-80-36Z" fill="#0B0E12" stroke="#0B0E12" stroke-width="2"/>
+    <circle cx="128" cy="133" r="29" fill="#00E5FF" stroke="#D4AF37" stroke-width="6"/>
+    <circle cx="128" cy="133" r="14" fill="#0B0E12" stroke="none"/>
+    <circle cx="137" cy="124" r="4" fill="#F7F2DF" stroke="none"/>
+    <path d="m128 164-13 25 13 22 13-22-13-25Z" fill="#D4AF37" stroke="#D4AF37" stroke-width="3"/>
+    <path d="M55 175c18 24 43 37 73 37s55-13 73-37" stroke="#D4AF37" stroke-width="6"/>
+    <path d="M78 178c11 17 28 27 50 27s39-10 50-27M94 184v14m68-14v14m-34-10v21" stroke="#D4AF37" stroke-width="4" opacity=".75"/>
+  </g>
+</svg>

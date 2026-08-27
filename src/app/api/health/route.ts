@@ -3,8 +3,8 @@ import { NextResponse } from 'next/server';
 export async function GET() {
   return NextResponse.json({
     status: 'operational',
-    platform: 'OSIRIS',
-    version: '1.0.0',
+    platform: 'Eagle Eye',
+    version: '0.1.0',
     uptime: process.uptime ? Math.round(process.uptime()) : 0,
     timestamp: new Date().toISOString(),
     endpoints: [
@@ -16,6 +16,7 @@ export async function GET() {
       '/api/markets',
       '/api/frontlines',
       '/api/region-dossier',
+      '/api/health',
     ],
   });
 }
