@@ -69,7 +69,7 @@ For a non-Docker database, set `DATABASE_URL` and run `npm run db:migrate` befor
 
 | Variable | Purpose |
 | --- | --- |
-| `SCANNER_URL` / `SCANNER_KEY` | Separate RECON scanner backend; its shared-key contract remains `OSIRIS_KEY` for upstream compatibility |
+| `SCANNER_URL` / `SCANNER_KEY` | Separate RECON scanner backend and its matching shared secret |
 | `CLOUDFLARE_API_TOKEN` | Internet-outage and attack-origin overlays |
 | `ETHERSCAN_API_KEY` | Deeper Ethereum analysis |
 | `HELIUS_API_KEY` | Parsed Solana transfers |

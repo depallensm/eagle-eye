@@ -9,7 +9,6 @@ import crypto from 'crypto';
 
 const TELEGRAM_CHANNELS = (
   process.env.EAGLE_EYE_TELEGRAM_CHANNELS ||
-  process.env.OSIRIS_TELEGRAM_CHANNELS ||
   'OSINTtechnical,Faytuks,Liveuamap,CyberKnow'
 )
   .split(',')

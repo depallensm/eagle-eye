@@ -400,7 +400,7 @@ docker compose up -d`}</Pre>
                 },
                 {
                   k: 'SCANNER_URL / SCANNER_KEY',
-                  v: 'Points at the separate upstream-compatible RECON scanner. SCANNER_KEY must equal that backend’s OSIRIS_KEY contract. Leave both empty to disable RECON.',
+                  v: 'Points at the separate RECON scanner. SCANNER_KEY must equal that backend’s shared secret. Leave both empty to disable RECON.',
                 },
                 {
                   k: 'SDK_INGEST_KEY',
@@ -597,7 +597,6 @@ docker compose up -d`}</Pre>
           <footer className="border-t border-white/[0.06] pt-6 pb-16 flex flex-wrap items-center gap-x-5 gap-y-2 text-[10px] font-mono text-[var(--text-muted)]">
             {[
               { href: 'https://github.com/depallensm/eagle-eye', label: 'GitHub' },
-              { href: 'https://github.com/simplifaisoul/osiris', label: 'Upstream OSIRIS' },
               { href: '/admin', label: 'Admin' },
               { href: 'https://github.com/depallensm/eagle-eye/issues', label: 'Report an issue' },
             ].map(l => (

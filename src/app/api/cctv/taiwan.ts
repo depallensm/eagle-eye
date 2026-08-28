@@ -93,13 +93,13 @@ async function fetchTHBCameras(): Promise<CctvCamera[]> {
         };
       });
   } catch (e) {
-    console.warn('[OSIRIS] Taiwan THB fetch failed:', e);
+    console.warn('[EAGLE EYE] Taiwan THB fetch failed:', e);
     return [];
   }
 }
 
 export async function fetchTaiwanCameras(): Promise<CctvCamera[]> {
   const thb = await fetchTHBCameras();
-  console.log(`[OSIRIS] Taiwan cameras — THB: ${thb.length}, YouTube: ${YOUTUBE_CAMERAS.length}`);
+  console.log(`[EAGLE EYE] Taiwan cameras — THB: ${thb.length}, YouTube: ${YOUTUBE_CAMERAS.length}`);
   return [...YOUTUBE_CAMERAS, ...thb];
 }

@@ -12,13 +12,13 @@
 
 **A public, real-time intelligence dashboard that combines aviation, maritime, CCTV, natural-hazard, news, cyber, market, and OSINT feeds in one GPU-accelerated map.**
 
-[Source](https://github.com/depallensm/eagle-eye) · [Issues](https://github.com/depallensm/eagle-eye/issues) · [Upstream OSIRIS](https://github.com/simplifaisoul/osiris)
+[Source](https://github.com/depallensm/eagle-eye) · [Issues](https://github.com/depallensm/eagle-eye/issues)
 
 </div>
 
 ## What Eagle Eye is
 
-Eagle Eye is an independent, open-source fork of OSIRIS. It preserves the upstream platform's current map, feeds, API routes, OSINT tools, Docker support, responsive interface, and URL-based layer sharing while establishing a separate product identity and an extension point for additional intelligence layers.
+Eagle Eye is an independent, open-source global intelligence and situational-awareness platform. It combines a live map, public data feeds, OSINT tools, Docker support, a responsive interface, and URL-based layer sharing under one product identity.
 
 The public map stays open. A separate protected `/admin` area gives operators a safe foundation for deployment readiness, source configuration, system health, and future role-based controls.
 
@@ -104,14 +104,10 @@ npm run lint
 npm run build
 ```
 
-## Upstream compatibility
-
-The `upstream` remote should continue to point to `simplifaisoul/osiris`. Some internal names, storage keys, SDK fields, and scanner contracts intentionally retain `osiris` identifiers so existing shared views, data adapters, and upstream merges remain compatible. Public-facing identity belongs to Eagle Eye.
-
 ## Responsible use
 
 Use network reconnaissance and intelligence tools only on systems and data you are authorized to access. Review [SECURITY.md](SECURITY.md) before deployment.
 
 ## License and attribution
 
-Eagle Eye is available under the MIT License. The original OSIRIS copyright and license notice are retained as required. See [LICENSE](LICENSE).
+Eagle Eye is available under the MIT License. Required notices for the codebase and its contributors are retained in [LICENSE](LICENSE).
