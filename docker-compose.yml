@@ -1,16 +1,18 @@
-name: osiris
+name: eagle-eye
 services:
-  osiris:
+  eagle-eye:
     # Builds locally from the Dockerfile so you always run the cloned code.
     # To use the prebuilt image instead, replace the `build:` block below with
-    # `image: ghcr.io/simplifaisoul/osiris:latest`.
+    # `image: ghcr.io/depallensm/eagle-eye:latest`.
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: osiris
-    # Host port is configurable via OSIRIS_PORT in .env (defaults to 3000).
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+    container_name: eagle-eye
+    # Host port is configurable via EAGLE_EYE_PORT in .env (defaults to 3000).
     ports:
-      - "${OSIRIS_PORT:-3000}:3000"
+      - "${EAGLE_EYE_PORT:-3000}:3000"
     # Optional API keys / scanner backend — copy .env.template to .env and
     # fill in what you need. Missing file is ignored (keyless feeds still work).
     env_file:
@@ -26,27 +28,78 @@ services:
     restart: unless-stopped
     networks:
       - default
-      - umami_default
 
-  osiris-cache:
+  eagle-eye-db:
+    image: postgres:17-alpine
+    container_name: eagle-eye-db
+    profiles: ["exposure"]
+    environment:
+      POSTGRES_DB: ${EAGLE_EYE_DB_NAME:-eagle_eye}
+      POSTGRES_USER: ${EAGLE_EYE_DB_USER:-eagle_eye}
+      POSTGRES_PASSWORD: ${EAGLE_EYE_DB_PASSWORD:?Set EAGLE_EYE_DB_PASSWORD in .env}
+    volumes:
+      - exposure-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  eagle-eye-migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrator
+    profiles: ["exposure"]
+    environment:
+      DATABASE_URL: postgresql://${EAGLE_EYE_DB_USER:-eagle_eye}:${EAGLE_EYE_DB_PASSWORD}@eagle-eye-db:5432/${EAGLE_EYE_DB_NAME:-eagle_eye}
+    depends_on:
+      eagle-eye-db:
+        condition: service_healthy
+    restart: "no"
+
+  eagle-eye-exposure-collector:
+    image: curlimages/curl:8.12.1
+    container_name: eagle-eye-exposure-collector
+    profiles: ["exposure"]
+    environment:
+      EAGLE_EYE_COLLECTOR_SECRET: ${EAGLE_EYE_COLLECTOR_SECRET}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        while true; do
+          curl --fail --silent --show-error --max-time 300
+          -X POST -H "Authorization: Bearer $${EAGLE_EYE_COLLECTOR_SECRET}"
+          http://eagle-eye:3000/api/internal/exposure/collect || true;
+          sleep 900;
+        done
+    depends_on:
+      eagle-eye-migrate:
+        condition: service_completed_successfully
+      eagle-eye:
+        condition: service_started
+    restart: unless-stopped
+
+  eagle-eye-cache:
     image: nginx:alpine
-    container_name: osiris-cache
+    container_name: eagle-eye-cache
     ports:
       - "8080:8080"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - nginx-cache:/var/cache/nginx
     depends_on:
-      - osiris
+      - eagle-eye
     restart: unless-stopped
     networks:
       - default
 
-  osiris-intel:
+  eagle-eye-intel:
     build:
       context: ./intel
       dockerfile: Dockerfile
-    container_name: osiris-intel
+    container_name: eagle-eye-intel
     ports:
       - "4000:4000"
     restart: unless-stopped
@@ -55,23 +108,20 @@ services:
 
 volumes:
   nginx-cache:
-
-networks:
-  umami_default:
-    external: true
+  exposure-db:
 
 # ── CasaOS app-store metadata (ignored by plain Docker Compose) ──
 x-casaos:
   architectures:
     - amd64
     - arm64
-  main: osiris
-  author: simplifaisoul
-  developer: simplifaisoul
+  main: eagle-eye
+  author: depallensm
+  developer: Eagle Eye Contributors
   category: Network
   description:
     en_us: >-
-      OSIRIS is a production-grade open-source OSINT situational-awareness
+      Eagle Eye is a production-grade open-source OSINT situational-awareness
       dashboard. It aggregates real-time global intelligence across aviation,
       maritime, CCTV networks, seismic activity, wildfires, news feeds,
       weather, space weather, cyber threats (CVEs) and conflict zones into a
@@ -80,11 +130,11 @@ x-casaos:
   tagline:
     en_us: Real-time global OSINT intelligence dashboard
   title:
-    en_us: OSIRIS
-  icon: https://raw.githubusercontent.com/simplifaisoul/osiris/master/public/casaos-icon.png
-  thumbnail: https://raw.githubusercontent.com/simplifaisoul/osiris/master/public/og-image.png
+    en_us: Eagle Eye
+  icon: https://raw.githubusercontent.com/depallensm/eagle-eye/master/public/eagle-eye-mark.svg
+  thumbnail: https://raw.githubusercontent.com/depallensm/eagle-eye/master/public/eagle-eye-mark.svg
   screenshot_link:
-    - https://raw.githubusercontent.com/simplifaisoul/osiris/master/public/og-image.png
+    - https://raw.githubusercontent.com/depallensm/eagle-eye/master/public/eagle-eye-mark.svg
   scheme: http
   hostname: ""
   port_map: "3000"
@@ -96,7 +146,7 @@ x-casaos:
         en_us: "(Optional) RECON scanner backend URL, e.g. http://scanner:7700"
     - container: SCANNER_KEY
       description:
-        en_us: "(Optional) RECON scanner shared secret (must match backend OSIRIS_KEY)."
+        en_us: "(Optional) RECON scanner shared secret; it must match the backend."
     - container: FIRMS_API_KEY
       description:
         en_us: "(Optional) NASA FIRMS API key for active-fire data."

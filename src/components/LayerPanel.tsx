@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Plane, Satellite, Sun, AlertTriangle, Camera,
   CloudLightning, Ship, Network, Database, Ghost,
-  Flame, Tv, Radio, Mountain, Anchor, Megaphone
+  Flame, Tv, Radio, Mountain, Anchor, Megaphone, ShieldAlert
 } from 'lucide-react';
 
 interface LayerPanelProps {
@@ -40,7 +40,7 @@ interface LayerGroupDef {
 const LAYER_GROUPS: LayerGroupDef[] = [
   {
     label: 'SDK',
-    fullLabel: 'OSIRIS SDK',
+    fullLabel: 'EAGLE EYE SDK',
     icon: Network,
     layers: [
       { key: 'sdk_sea', label: 'Maritime Lines', dataKey: 'sdk_entities' },
@@ -123,6 +123,14 @@ const LAYER_GROUPS: LayerGroupDef[] = [
     layers: [
       { key: 'cf_outages', label: 'Internet Outages', dataKey: 'cf_outages', requires: 'cloudflare' },
       { key: 'cf_attacks', label: 'Attack Origins', dataKey: 'cf_attack_origins', requires: 'cloudflare' },
+    ],
+  },
+  {
+    label: 'EXPOSURE',
+    fullLabel: 'SENSITIVE DATA CAPTURE',
+    icon: ShieldAlert,
+    layers: [
+      { key: 'public_exposure', label: 'Public Exposure Atlas', dataKey: 'exposure_records', requires: 'exposure' },
     ],
   },
   {

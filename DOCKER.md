@@ -1,155 +1,104 @@
-# Self-Hosting OSIRIS with Docker
+# Self-hosting Eagle Eye with Docker
 
-OSIRIS ships as a self-contained Next.js standalone build. This guide covers
-running it with Docker / Docker Compose, deploying it as a [CasaOS](https://casaos.io)
-app, and configuring the optional API keys.
+Eagle Eye ships as a multi-stage Next.js standalone image based on Node 22 Alpine. It runs as a non-root user and exposes port `3000` inside the container.
 
-> **TL;DR:** OSIRIS runs fully **without any API keys**. All core feeds
-> (aviation, satellites, fires, earthquakes, weather, news, CVEs) use public
-> keyless sources. Keys only matter for the optional RECON scanner backend and
-> for raising rate limits on a few feeds.
-
----
-
-## 1. Docker Compose (recommended)
+## Docker Compose
 
 ```bash
-git clone https://github.com/simplifaisoul/osiris.git
-cd osiris
-
-# optional: configure keys / scanner backend
-cp .env.template .env        # then edit .env
-
-docker compose up -d
+git clone https://github.com/depallensm/eagle-eye.git
+cd eagle-eye
+cp .env.example .env
+docker compose up -d --build
 ```
 
-Open <http://localhost:3000>.
+Open <http://localhost:3000>. To use another host port, set `EAGLE_EYE_PORT=3005`.
+Set `NEXT_PUBLIC_SITE_URL` to the final HTTPS origin before building so canonical metadata and social previews use the deployed domain.
 
-What the compose file does:
+The compose stack contains:
 
-- **`build:`** — compose builds the image locally from the `Dockerfile`, so
-  you always run the code you just cloned. To run the prebuilt registry image
-  instead, add `image: ghcr.io/simplifaisoul/osiris:latest` to the `osiris`
-  service and drop the `build:` block.
-- **`env_file: .env` (`required: false`)** — if a `.env` file exists its
-  values are injected into the container; if it's missing, OSIRIS still starts
-  with the keyless feeds.
-- **`ports: ${OSIRIS_PORT:-3000}:3000`** — the web UI. The container always
-  listens on 3000; the published **host** port is `OSIRIS_PORT` (default
-  `3000`). Set `OSIRIS_PORT` in `.env` to remap it, e.g. `OSIRIS_PORT=3005`
-  when 3000 is already in use — no need to edit the compose file.
-- **`restart: unless-stopped`** — survives reboots.
+- `eagle-eye`: the public Next.js dashboard and protected admin routes;
+- `eagle-eye-cache`: an optional Nginx cache/front door on port `8080`;
+- `eagle-eye-intel`: the entity-resolution service on port `4000`.
 
-Common commands:
+The optional `exposure` profile adds:
+
+- `eagle-eye-db`: PostgreSQL 17 with a persistent `exposure-db` volume;
+- `eagle-eye-migrate`: a one-shot Drizzle migration job;
+- `eagle-eye-exposure-collector`: a secret-authenticated scheduler that checks due sources every 15 minutes. Individual source cadences and capped backoff are enforced by the application.
+
+No external Docker network is required. Analytics are off unless explicitly configured.
+
+## Admin configuration
+
+The public dashboard does not require admin credentials. To enable `/admin`, configure all three values:
+
+```env
+EAGLE_EYE_ADMIN_USERNAME=admin
+EAGLE_EYE_ADMIN_PASSWORD=
+EAGLE_EYE_ADMIN_SESSION_SECRET=
+```
+
+The password must have at least 12 characters and the session secret at least 32. Generate the latter with `openssl rand -hex 32`.
+
+## Public Exposure Atlas
+
+The atlas is deliberately disabled by default. Configure these values in `.env`:
+
+```env
+EAGLE_EYE_EXPOSURE_ENABLED=true
+EAGLE_EYE_DB_PASSWORD=choose-a-unique-database-password
+DATABASE_URL=postgresql://eagle_eye:choose-a-unique-database-password@eagle-eye-db:5432/eagle_eye
+EAGLE_EYE_COLLECTOR_SECRET=generate-at-least-32-random-characters
+EAGLE_EYE_SOURCE_CONTACT=ops@example.org
+COURTLISTENER_API_TOKEN=
+```
+
+`EAGLE_EYE_SOURCE_CONTACT` identifies the operator in SEC requests. CourtListener remains disabled unless its optional token is provided.
+
+Start the dashboard and the exposure services with:
 
 ```bash
-docker compose logs -f          # follow logs
-docker compose up -d --build    # rebuild locally after pulling new code
-docker compose down             # stop & remove
+docker compose --profile exposure up -d --build
 ```
 
-### Pull the prebuilt image from GHCR
+The migration job must complete before collection starts. Sign in to `/admin`, inspect the source health and staged queue, edit summaries or city-level location associations as needed, and approve records individually. The public toggle only appears after approved records exist.
 
-A prebuilt image for `linux/amd64` and `linux/arm64` is published to the GitHub
-Container Registry on every push to `master` and every `v*.*.*` tag, so you can
-run OSIRIS without building anything:
+For a non-Docker database, set `DATABASE_URL` and run `npm run db:migrate` before enabling the feature.
+
+## Optional integrations
+
+| Variable | Purpose |
+| --- | --- |
+| `SCANNER_URL` / `SCANNER_KEY` | Separate RECON scanner backend and its matching shared secret |
+| `CLOUDFLARE_API_TOKEN` | Internet-outage and attack-origin overlays |
+| `ETHERSCAN_API_KEY` | Deeper Ethereum analysis |
+| `HELIUS_API_KEY` | Parsed Solana transfers |
+| `OPENSKY_CLIENT_ID` / `OPENSKY_CLIENT_SECRET` | Higher aviation rate limits |
+| `AIS_API_KEY` | Live AIS maritime enrichment |
+| `N2YO_API_KEY` | Satellite pass enrichment |
+| `GEMINI_API_KEY_1` | Enhanced AI analysis and briefings |
+| `SDK_INGEST_KEY` | Protects the SDK ingestion endpoint |
+| `NEXT_PUBLIC_SITE_URL` | Canonical public deployment URL |
+| `DATABASE_URL` | PostgreSQL connection used by the Public Exposure Atlas |
+| `EAGLE_EYE_EXPOSURE_ENABLED` | Explicit feature gate; defaults to `false` |
+| `EAGLE_EYE_COLLECTOR_SECRET` | Dedicated secret for the internal collection endpoint |
+| `EAGLE_EYE_SOURCE_CONTACT` | Operator contact used for compliant SEC requests |
+| `COURTLISTENER_API_TOKEN` | Optional CourtListener v4 access token |
+
+Core sources continue to work through keyless upstream feeds, subject to provider availability and rate limits.
+
+## Optional analytics
+
+Eagle Eye sends no analytics by default. To opt into a self-hosted Umami instance, set both `UMAMI_ENDPOINT` (normally ending in `/api/send`) and `UMAMI_WEBSITE_ID`.
+
+## Operations
 
 ```bash
-docker pull ghcr.io/simplifaisoul/osiris:latest   # or a pinned tag, e.g. :0.1.0
-docker run -d --name osiris \
-  -p 3005:3000 --env-file .env --restart unless-stopped \
-  ghcr.io/simplifaisoul/osiris:latest
+docker compose logs -f eagle-eye
+docker compose up -d --build
+docker compose down
 ```
 
-The package is public — no `docker login` is required to pull it.
+To stop the exposure profile without deleting its records, use `docker compose --profile exposure down`. The PostgreSQL data remains in the named volume. Removing the volume is destructive and is never required for routine upgrades.
 
-### Plain `docker run`
-
-```bash
-docker build -t osiris:latest .
-docker run -d --name osiris -p 3000:3000 --env-file .env --restart unless-stopped osiris:latest
-```
-
-### Image details
-
-Multi-stage build on `node:22-alpine`, runs as a non-root user (`nextjs`,
-uid 1001), serves Next.js standalone via `node server.js` on port 3000.
-Final image is ~220 MB. Build excludes `node_modules`, `.next`, `.git` and the
-repo's large `*.diff` artifacts via `.dockerignore`.
-
----
-
-## 2. CasaOS
-
-The compose file includes an `x-casaos:` metadata block (title, description,
-icon, port map, env descriptions) that plain Docker Compose ignores but CasaOS
-reads.
-
-**Install:**
-
-1. On the CasaOS host, clone the repo somewhere persistent (e.g.
-   `/DATA/AppData/osiris`).
-2. CasaOS dashboard → **`+`** → **Install a customized app** → paste the
-   contents of `docker-compose.yml`.
-   *(or simply run `docker compose up -d` from the cloned directory).*
-3. OSIRIS appears on the dashboard with its icon, reachable on host port
-   `3000` (or whatever `OSIRIS_PORT` you set in `.env`).
-
-The app icon is the gold Eye-of-Horus mark in
-`public/casaos-icon.png` (512×512 PNG), referenced by the `icon:` URL in the
-metadata.
-
-> CasaOS stores imported compose files under `/var/lib/casaos/apps/`, so a
-> relative `build:` context may not resolve there. If importing the YAML
-> directly, either build/tag `osiris:latest` first
-> (`docker build -t osiris:latest /path/to/osiris`) or replace the `build:`
-> block with `image: ghcr.io/simplifaisoul/osiris:latest`.
-
----
-
-## 3. API keys & data sources
-
-Copy `.env.template` to `.env` and fill in only what you need.
-
-### What the code actually reads today
-
-| Variable | Purpose | Required for |
-|----------|---------|--------------|
-| `SCANNER_URL` | RECON scanner backend base URL (e.g. `http://scanner:7700`) | RECON toolkit (quick/ssl/headers/rdns/subdomains/tech/whois/geoloc/vuln) |
-| `SCANNER_KEY` | Shared secret; **must equal the backend's `OSIRIS_KEY`** | RECON toolkit |
-
-Without `SCANNER_URL`/`SCANNER_KEY` the RECON endpoints return `503` and the
-rest of OSIRIS works normally. Generate a key with `openssl rand -hex 32`.
-
-### Optional keys (reserved / for higher rate limits)
-
-These are documented for completeness and forward-compatibility. The current
-data routes use **keyless** public feeds, so these are not consumed yet — set
-them only if you extend the relevant route or hit rate limits.
-
-| Variable | Service | How to get it (all free) |
-|----------|---------|--------------------------|
-| `FIRMS_API_KEY` | NASA FIRMS active fires | Enter an email at <https://firms.modaps.eosdis.nasa.gov/api/map_key/> — the `MAP_KEY` is emailed instantly. Limit 5000 req / 10 min. |
-| `OPENSKY_CLIENT_ID` / `OPENSKY_CLIENT_SECRET` | OpenSky aviation | Create an account at <https://opensky-network.org/>, open **Account → API client**, create a client and copy id/secret. **OAuth2 only since March 2025** (username/password auth removed). |
-| `N2YO_API_KEY` | N2YO satellites | Register at <https://www.n2yo.com/login/register/>, then **Profile → generate API key**. Limit 1000 req / hour; key can't be regenerated. |
-| `AIS_API_KEY` | aisstream.io maritime | Sign up at <https://aisstream.io/>, create a key on the **API Keys** page. Used over `wss://stream.aisstream.io/v0/stream`. |
-
-> Keep `.env` out of version control — it is already in `.gitignore`. Only
-> `.env.template` (no secrets) is committed.
-
-### Optional runtime overrides
-
-| Variable | Purpose | Default |
-|----------|---------|---------|
-| `OSIRIS_TELEGRAM_CHANNELS` | Comma-separated list of public Telegram channel usernames (no `@`) to scrape for the **Telegram OSINT** map layer. Overrides the curated default set. | `osintdefender,insiderpaper,aljazeeraenglish,nexta_live,war_monitor` |
-| `OSIRIS_PORT` | Host port the compose file publishes (container itself always listens on 3000). | `3000` |
-
-### Keyless sources (no configuration needed)
-
-Aviation → `adsb.lol` · Satellites → `celestrak.org` (TLE) · Fires →
-NASA FIRMS open-data CSV · Earthquakes → USGS · Weather → NASA EONET · Space
-weather → NOAA SWPC · CVEs → NVD · News → public RSS / HLS streams · CCTV →
-public traffic-authority feeds · Crypto (BTC) → `blockstream.info` · Crypto
-(ETH) → `eth.blockscout.com` ([Blockscout](https://github.com/blockscout/blockscout)
-open-source explorer) · OFAC SDN sanctions → [OpenSanctions](https://www.opensanctions.org)
-mirror (CC-BY 4.0) · Telegram OSINT → public `t.me/s/<channel>` web preview.
+Keep `.env` out of version control. It is already ignored.
