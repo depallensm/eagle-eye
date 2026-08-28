@@ -3,6 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import AdminStatus from './AdminStatus';
+import ExposureAdmin from './ExposureAdmin';
 import { ADMIN_COOKIE_NAME, getOperationalReadiness, verifyAdminSession } from '@/lib/admin-auth';
 
 export const dynamic = 'force-dynamic';
@@ -53,6 +54,7 @@ export default async function AdminPage() {
           </div>
           <p className="mt-5 text-xs leading-5 text-white/40">This first admin layer intentionally exposes readiness only. Secrets remain server-side. Future control modules can add source scheduling, layer policy, audit events, and role-based operators without changing the public dashboard.</p>
         </section>
+        <ExposureAdmin />
       </div>
     </main>
   );

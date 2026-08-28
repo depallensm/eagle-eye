@@ -20,6 +20,12 @@ The compose stack contains:
 - `eagle-eye-cache`: an optional Nginx cache/front door on port `8080`;
 - `eagle-eye-intel`: the entity-resolution service on port `4000`.
 
+The optional `exposure` profile adds:
+
+- `eagle-eye-db`: PostgreSQL 17 with a persistent `exposure-db` volume;
+- `eagle-eye-migrate`: a one-shot Drizzle migration job;
+- `eagle-eye-exposure-collector`: a secret-authenticated scheduler that checks due sources every 15 minutes. Individual source cadences and capped backoff are enforced by the application.
+
 No external Docker network is required. Analytics are off unless explicitly configured.
 
 ## Admin configuration
@@ -33,6 +39,31 @@ EAGLE_EYE_ADMIN_SESSION_SECRET=
 ```
 
 The password must have at least 12 characters and the session secret at least 32. Generate the latter with `openssl rand -hex 32`.
+
+## Public Exposure Atlas
+
+The atlas is deliberately disabled by default. Configure these values in `.env`:
+
+```env
+EAGLE_EYE_EXPOSURE_ENABLED=true
+EAGLE_EYE_DB_PASSWORD=choose-a-unique-database-password
+DATABASE_URL=postgresql://eagle_eye:choose-a-unique-database-password@eagle-eye-db:5432/eagle_eye
+EAGLE_EYE_COLLECTOR_SECRET=generate-at-least-32-random-characters
+EAGLE_EYE_SOURCE_CONTACT=ops@example.org
+COURTLISTENER_API_TOKEN=
+```
+
+`EAGLE_EYE_SOURCE_CONTACT` identifies the operator in SEC requests. CourtListener remains disabled unless its optional token is provided.
+
+Start the dashboard and the exposure services with:
+
+```bash
+docker compose --profile exposure up -d --build
+```
+
+The migration job must complete before collection starts. Sign in to `/admin`, inspect the source health and staged queue, edit summaries or city-level location associations as needed, and approve records individually. The public toggle only appears after approved records exist.
+
+For a non-Docker database, set `DATABASE_URL` and run `npm run db:migrate` before enabling the feature.
 
 ## Optional integrations
 
@@ -48,6 +79,11 @@ The password must have at least 12 characters and the session secret at least 32
 | `GEMINI_API_KEY_1` | Enhanced AI analysis and briefings |
 | `SDK_INGEST_KEY` | Protects the SDK ingestion endpoint |
 | `NEXT_PUBLIC_SITE_URL` | Canonical public deployment URL |
+| `DATABASE_URL` | PostgreSQL connection used by the Public Exposure Atlas |
+| `EAGLE_EYE_EXPOSURE_ENABLED` | Explicit feature gate; defaults to `false` |
+| `EAGLE_EYE_COLLECTOR_SECRET` | Dedicated secret for the internal collection endpoint |
+| `EAGLE_EYE_SOURCE_CONTACT` | Operator contact used for compliant SEC requests |
+| `COURTLISTENER_API_TOKEN` | Optional CourtListener v4 access token |
 
 Core sources continue to work through keyless upstream feeds, subject to provider availability and rate limits.
 
@@ -62,5 +98,7 @@ docker compose logs -f eagle-eye
 docker compose up -d --build
 docker compose down
 ```
+
+To stop the exposure profile without deleting its records, use `docker compose --profile exposure down`. The PostgreSQL data remains in the named volume. Removing the volume is destructive and is never required for routine upgrades.
 
 Keep `.env` out of version control. It is already ignored.

@@ -18,6 +18,8 @@ import SharePanel from '@/components/SharePanel';
 import ViewPresets from '@/components/ViewPresets';
 import KeyboardShortcuts from '@/components/KeyboardShortcuts';
 import GlobalStatusBar from '@/components/GlobalStatusBar';
+import ExposureAtlasPanel from '@/components/ExposureAtlasPanel';
+import type { ExposureCategory, PublicExposureProperties } from '@/lib/exposure/types';
 import LiveAlerts from '@/components/LiveAlerts';
 import WorldRemote from '@/components/WorldRemote';
 import ArcGISPanel from '@/components/ArcGISPanel';
@@ -103,7 +105,7 @@ export default function Dashboard() {
   const data = dataRef.current;
 
   const [backendStatus, setBackendStatus] = useState<'connecting' | 'connected' | 'error'>('connecting');
-  const [mapView, setMapView] = useState({ zoom: 2.5, latitude: 20 });
+  const [mapView, setMapView] = useState({ zoom: 2.5, latitude: 20, longitude: 0 });
   const [flyToLocation, setFlyToLocation] = useState<{ lat: number; lng: number; zoom?: number; ts: number } | null>(null);
   const [globalStats, setGlobalStats] = useState<any>(null);
   const mouseCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
@@ -113,6 +115,8 @@ export default function Dashboard() {
   const [dossierLoading, setDossierLoading] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
   const [activeCamera, setActiveCamera] = useState<any>(null);
+  const [selectedExposure, setSelectedExposure] = useState<PublicExposureProperties | null>(null);
+  const [exposureCategories, setExposureCategories] = useState<ExposureCategory[]>(['business', 'technology_social', 'local_government', 'state_government', 'federal_government', 'courts', 'cybersecurity', 'transparency_archive']);
   const [spaceWeather, setSpaceWeather] = useState<any>(null);
   const [showLayers, setShowLayers] = useState(true);
   const [showMarkets, setShowMarkets] = useState(false);
@@ -274,6 +278,7 @@ export default function Dashboard() {
     gdelt_events: false,
     cf_outages: false,
     cf_attacks: false,
+    public_exposure: false,
   });
   // Server-side capability flags — gate layers that need credentials.
   const [capabilities, setCapabilities] = useState<Record<string, boolean>>({});
@@ -309,6 +314,10 @@ export default function Dashboard() {
       .then(r => (r.ok ? r.json() : null))
       .then(p => { if (p) setCapabilities(c => ({ ...c, cloudflare: !!p.configured })); })
       .catch(() => { /* leave the layer hidden */ });
+    fetch('/api/exposure?probe=1&limit=1')
+      .then(r => (r.ok ? r.json() : null))
+      .then(p => { if (p?.configured && p.available) setCapabilities(c => ({ ...c, exposure: true })); })
+      .catch(() => { /* feature is intentionally hidden until configured and populated */ });
 
     // Delay geolocation until map is ready (after splash screen clears)
     const geoTimer = setTimeout(() => {
@@ -414,6 +423,7 @@ export default function Dashboard() {
   // Entity click handler (hoisted from JSX to comply with Rules of Hooks - Fixes #113)
   const handleEntityClick = useCallback((entity: any) => {
     if (entity?.type === 'cctv') setActiveCamera(entity);
+    if (entity?.type === 'public_exposure') setSelectedExposure(entity as PublicExposureProperties);
     if (entity?.type === 'live_news' && entity.url) {
       setLiveFeedUrl(entity.url);
       setLiveFeedName(entity.name);
@@ -683,6 +693,40 @@ export default function Dashboard() {
 
 
   }, [activeLayers]);
+
+  // Public Exposure Atlas — viewport-bounded, approved metadata only.
+  useEffect(() => {
+    if (!activeLayers.public_exposure || !capabilities.exposure) {
+      dataRef.current = { ...dataRef.current, exposure_records: [] };
+      setSelectedExposure(null);
+      setDataVersion(v => v + 1);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      const halfLongitude = Math.min(180, 180 / Math.pow(2, Math.max(0, mapView.zoom - 1)));
+      const halfLatitude = Math.min(90, halfLongitude * 0.6);
+      const west = Math.max(-180, mapView.longitude - halfLongitude);
+      const east = Math.min(180, mapView.longitude + halfLongitude);
+      const south = Math.max(-90, mapView.latitude - halfLatitude);
+      const north = Math.min(90, mapView.latitude + halfLatitude);
+      const params = new URLSearchParams({
+        bbox: [west, south, east, north].map(value => value.toFixed(3)).join(','),
+        category: exposureCategories.join(','),
+        limit: '1000',
+      });
+      try {
+        const response = await fetch(`/api/exposure?${params}`, { signal: controller.signal, cache: 'no-store' });
+        if (!response.ok) return;
+        const collection = await response.json();
+        dataRef.current = { ...dataRef.current, exposure_records: collection.features ?? [] };
+        setDataVersion(v => v + 1);
+      } catch (error) {
+        if (!controller.signal.aborted) console.warn('[EAGLE EYE] Exposure atlas refresh failed:', error);
+      }
+    }, 500);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [activeLayers.public_exposure, capabilities.exposure, exposureCategories, mapView.latitude, mapView.longitude, mapView.zoom]);
 
   // ── LAYER-AWARE POLLING — only poll data for active layers ──
   useEffect(() => {
@@ -1255,6 +1299,15 @@ export default function Dashboard() {
 
       {/* ── NEW SIDEBAR (Root Level) ── */}
       {showLayers && !isMobile && <LayerPanel data={data} activeLayers={activeLayers} setActiveLayers={setActiveLayers} theme={osirisTheme} setTheme={setOsirisTheme} capabilities={capabilities} />}
+
+      <ExposureAtlasPanel
+        active={Boolean(activeLayers.public_exposure)}
+        categories={exposureCategories}
+        count={Array.isArray(data.exposure_records) ? data.exposure_records.length : 0}
+        selected={selectedExposure}
+        onCategoriesChange={setExposureCategories}
+        onClose={() => setSelectedExposure(null)}
+      />
 
 
 

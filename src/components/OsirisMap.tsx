@@ -25,7 +25,7 @@ interface OsirisMapProps {
   onEntityClick?: (entity: any) => void;
   onMouseCoords?: (coords: { lat: number; lng: number }) => void;
   onRightClick?: (coords: { lat: number; lng: number }) => void;
-  onViewStateChange?: (vs: { zoom: number; latitude: number }) => void;
+  onViewStateChange?: (vs: { zoom: number; latitude: number; longitude: number }) => void;
   flyToLocation?: { lat: number; lng: number; zoom?: number; ts: number } | null;
   projection?: 'mercator' | 'globe';
   mapStyle?: string;
@@ -287,6 +287,16 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
 
       const sources = ['flights','military','jets','private-fl','satellites','earthquakes','gdelt','day-night','cctv','fires','weather','infrastructure','maritime','maritime-choke','maritime-ships','live-news','conflict-zones', 'war-alerts-targets', 'war-alerts-lines', 'balloons', 'radiation', 'ip-sweep-devices', 'ip-sweep-pulse', 'ip-sweep-connections', 'scan-targets', 'sdk-entities', 'sdk-links', 'malware-nodes', 'network-mesh', 'cyber-arcs', 'cyber-heads', 'cyber-impacts', 'gdelt-events', 'cf-outages', 'cf-attacks'];
       sources.forEach(s => map.addSource(s, { type: 'geojson', data: EMPTY_FC }));
+      map.addSource('public-exposure', { type: 'geojson', data: EMPTY_FC, cluster: true, clusterRadius: 45, clusterMaxZoom: 9 });
+      map.addLayer({ id: 'exposure-clusters', type: 'circle', source: 'public-exposure', filter: ['has', 'point_count'], layout: { visibility: 'none' }, paint: { 'circle-color': '#EC407A', 'circle-radius': ['step', ['get', 'point_count'], 15, 25, 20, 100, 26], 'circle-opacity': 0.22, 'circle-stroke-color': '#FF80AB', 'circle-stroke-width': 1.5 } });
+      map.addLayer({ id: 'exposure-cluster-count', type: 'symbol', source: 'public-exposure', filter: ['has', 'point_count'], layout: { visibility: 'none', 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 10, 'text-font': ['Open Sans Bold'] }, paint: { 'text-color': '#FFD1E1' } });
+      map.addLayer({ id: 'exposure-points', type: 'circle', source: 'public-exposure', filter: ['!', ['has', 'point_count']], layout: { visibility: 'none' }, paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, 5, 8, 8, 13, 11],
+        'circle-color': ['match', ['get', 'category'], 'business', '#D4AF37', 'technology_social', '#00E5FF', 'local_government', '#66BB6A', 'state_government', '#8BC34A', 'federal_government', '#FF9500', 'courts', '#AB47BC', 'cybersecurity', '#FF5252', 'transparency_archive', '#EC407A', '#B0BEC5'],
+        'circle-opacity': ['match', ['get', 'locationBasis'], 'inferred_region', 0.55, 'document_mention', 0.68, 0.9],
+        'circle-stroke-color': ['match', ['get', 'locationBasis'], 'verified_organization', '#FFFFFF', 'verified_facility', '#FFFFFF', '#5C5A54'],
+        'circle-stroke-width': ['match', ['get', 'locationBasis'], 'verified_organization', 2, 'verified_facility', 2, 1],
+      } });
 
       // ── FLIGHT ROUTE VISUALIZATION SOURCES & LAYERS ──
 
@@ -753,7 +763,7 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
       }
     });
     map.on('contextmenu', e => { e.preventDefault(); onRightClick?.({ lat: e.lngLat.lat, lng: e.lngLat.lng }); });
-    map.on('moveend', () => { const c = map.getCenter(); onViewStateChange?.({ zoom: map.getZoom(), latitude: c.lat }); });
+    map.on('moveend', () => { const c = map.getCenter(); onViewStateChange?.({ zoom: map.getZoom(), latitude: c.lat, longitude: c.lng }); });
 
     // ── POPUP HELPER ──
     const popup = (coords: any, html: string) => {
@@ -775,6 +785,16 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
         return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false, timeZoneName: 'short' });
       } catch { return '—'; }
     };
+
+    map.on('click', 'exposure-points', e => {
+      const feature = e.features?.[0];
+      if (!feature) return;
+      onEntityClick?.({ type: 'public_exposure', ...feature.properties });
+    });
+    map.on('click', 'exposure-clusters', e => {
+      const coordinates = (e.features?.[0]?.geometry as GeoJSON.Point | undefined)?.coordinates;
+      if (coordinates) map.easeTo({ center: coordinates as [number, number], zoom: Math.min(map.getZoom() + 2, 10) });
+    });
 
     // ── Flights (with FlightAware + ADS-B Exchange links + ROUTE VISUALIZATION) ──
     ['fl-commercial','fl-private','fl-jets','fl-military'].forEach(layer => {
@@ -1240,7 +1260,7 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     });
 
     // ── Generic hover for clickables ──
-    ['conflict-icons','cctv-dots','eq-circles','fires-heat','gdelt-dots','weather-dots','infra-dots','maritime-dots','choke-dots','news-dots','balloon-dots','rad-dots','ship-dots','sweep-device-dots','scan-targets-dots','sdk-sea','sdk-sea-glow','sdk-sea-atmo','sdk-air','sdk-air-glow','sdk-air-atmo','sdk-intel','sdk-intel-glow','sdk-intel-atmo','malware-dots','cyber-heads','gdelt-events-dots','cf-outage-dots','cf-attack-dots'].forEach(layer => {
+    ['conflict-icons','cctv-dots','eq-circles','fires-heat','gdelt-dots','weather-dots','infra-dots','maritime-dots','choke-dots','news-dots','balloon-dots','rad-dots','ship-dots','sweep-device-dots','scan-targets-dots','sdk-sea','sdk-sea-glow','sdk-sea-atmo','sdk-air','sdk-air-glow','sdk-air-atmo','sdk-intel','sdk-intel-glow','sdk-intel-atmo','malware-dots','cyber-heads','gdelt-events-dots','cf-outage-dots','cf-attack-dots','exposure-points','exposure-clusters'].forEach(layer => {
       map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer'; });
       map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = ''; });
     });
@@ -1488,6 +1508,11 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     if (!map) return;
     ids.forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none'); });
   }, []);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    setGeo('public-exposure', activeLayers.public_exposure && data.exposure_records ? data.exposure_records : []);
+  }, [mapReady, activeLayers.public_exposure, data.exposure_records, setGeo]);
 
   // Flight data → GeoJSON (GPU rendered)
   useEffect(() => {
@@ -1955,6 +1980,7 @@ function OsirisMap({ data, activeLayers, onEntityClick, onMouseCoords, onRightCl
     setVis(['gdelt-events-dots'], (activeLayers as any).gdelt_events);
     setVis(['cf-outage-halo','cf-outage-dots','cf-outage-label'], (activeLayers as any).cf_outages);
     setVis(['cf-attack-dots','cf-attack-label'], (activeLayers as any).cf_attacks);
+    setVis(['exposure-clusters','exposure-cluster-count','exposure-points'], Boolean(activeLayers.public_exposure));
 
     setVis(['malware-glow','malware-dots','malware-label'], activeLayers.malware);
     setVis(['network-mesh-atmo', 'network-mesh-glow', 'network-mesh-core'], activeLayers.internet_outages || activeLayers.malware);

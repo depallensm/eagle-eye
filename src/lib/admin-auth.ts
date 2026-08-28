@@ -80,6 +80,7 @@ export function getOperationalReadiness() {
     maritimeEnrichment: Boolean(process.env.AIS_API_KEY),
     satelliteEnrichment: Boolean(process.env.N2YO_API_KEY),
     aiAnalysis: Boolean(process.env.GEMINI_API_KEY_1),
+    exposureAtlas: process.env.EAGLE_EYE_EXPOSURE_ENABLED === 'true' && Boolean(process.env.DATABASE_URL),
     publicSiteUrl: process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
   };
 }

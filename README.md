@@ -33,6 +33,7 @@ The public map stays open. A separate protected `/admin` area gives operators a 
 | Global events | News, GDELT/GDACS events, conflicts, frontlines, and live alerts |
 | Space | Satellites, orbital tracks, ground stations, and live space video |
 | Cyber & network | CVEs, malware, attack events, outages, DNS, WHOIS, BGP, IP and certificate intelligence |
+| Public exposure | Reviewed organization-level public-record metadata from official and curated sources, shown at city or regional precision |
 | Financial | Markets, commodities, crypto forensics, sanctions, and supply-chain risk |
 | Geospatial tools | 2D/3D maps, satellite view, drawing, AOI analysis, routing, search, ArcGIS import, and shareable views |
 | AI analysis | Heuristic analysis by default, optional Gemini-enhanced briefings |
@@ -51,15 +52,28 @@ EAGLE_EYE_ADMIN_SESSION_SECRET=generate-at-least-32-random-characters
 
 Generate a session secret with `openssl rand -hex 32`. Never commit a populated environment file.
 
-The first admin release provides:
+The admin area provides:
 
 - protected login and logout;
 - live system status and uptime;
 - data-source and integration readiness;
 - deployment URL and runtime visibility;
 - safe links to health, API documentation, and source code.
+- source health and collection history for the Public Exposure Atlas;
+- a staged review queue, record and city-level location editor, duplicate-safe ingestion, suppression, and immutable audit history;
+- curated metadata entry for transparency archives and company reports without downloading or mirroring source documents.
 
-Secrets are never returned to the browser. The structure is ready for future source scheduling, layer policy, audit events, and multiple operator roles.
+Secrets are never returned to the browser.
+
+## Public Exposure Atlas
+
+The optional `public_exposure` layer is labeled **SENSITIVE DATA CAPTURE — PUBLIC EXPOSURE ATLAS**. It is off by default and remains hidden until PostgreSQL is migrated, the feature flag is enabled, and at least one record has been reviewed and approved.
+
+The atlas stores metadata, short sanitized summaries, provenance, original-source links, and city-level coordinates. It does not retain document bodies, attachments, credentials, personal contact details, residential addresses, or raw leak files. Inclusion means publicly discoverable—not compromised, illegal, classified, or verified wrongdoing.
+
+Initial automated adapters cover SEC EDGAR, Federal Register, Data.gov catalog metadata, CISA KEV, and optionally CourtListener. Transparency archives and company reports are curated links only. Every new record starts in `staged` state and requires an operator decision.
+
+For Docker setup and migration instructions, see [DOCKER.md](DOCKER.md).
 
 ## Quick start
 
