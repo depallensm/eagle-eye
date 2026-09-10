@@ -1,5 +1,6 @@
 {
   "name": "OSIRIS",
+  "repositoryDependencies": ["github.com/depallensm/eagle-eye-private"],
   "install": "npm ci",
   "terminals": [
     {
